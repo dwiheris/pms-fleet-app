@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PMS Report {{ data.period_display }} - BKS Fleet</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+:root {
+  --navy:#0b1f3a; --navy-2:#13345c; --blue:#1f68a6; --blue-soft:#eaf4fb;
+  --bg:#f3f6f9; --card:#fff; --text:#172436; --muted:#65758b; --line:#dce4ec;
+  --ok:#137a4b; --ok-bg:#e7f6ee; --warn:#9a6700; --warn-bg:#fff5d8;
+  --crit:#b42318; --crit-bg:#fef0ee; --shadow:0 8px 28px rgba(11,31,58,.08);
+}
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; font:13px/1.5 "Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--text); }
+button,input,select { font:inherit; }
+.hidden { display:none !important; }
+
+.topbar {
+  position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:14px;
+  min-height:64px; padding:10px max(24px,calc((100vw - 1240px)/2));
+  background:rgba(11,31,58,.97); color:#fff; box-shadow:0 4px 18px rgba(0,0,0,.16);
+}
+.brand { display:flex; align-items:center; gap:11px; min-width:340px; }
+.brand-logo {
+  width:58px; height:43px; padding:3px 5px; object-fit:contain; border-radius:7px;
+  background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.16);
+}
+.brand strong { display:block; font-size:13px; }
+.brand small { display:block; color:#aebdd0; font-size:10px; letter-spacing:.6px; text-transform:uppercase; }
+.top-actions { display:flex; gap:8px; margin-left:auto; }
+.btn {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:36px;
+  padding:8px 13px; border:1px solid transparent; border-radius:8px; cursor:pointer;
+  text-decoration:none; font-weight:650; transition:.16s ease;
+}
+.btn:hover { transform:translateY(-1px); }
+.btn-ghost { color:#fff; border-color:rgba(255,255,255,.22); background:rgba(255,255,255,.08); }
+.btn-primary { color:#fff; background:#2478b7; }
+.btn-gold { color:#3b2a00; background:#f3ca52; }
+
+.page { max-width:1240px; margin:auto; padding:26px 24px 42px; }
+.hero {
+  position:relative; overflow:hidden; padding:30px; border-radius:18px; color:#fff;
+  background:linear-gradient(125deg,#0b1f3a 0%,#153e69 62%,#1f68a6 100%); box-shadow:var(--shadow);
+}
+.hero:after {
+  content:""; position:absolute; right:-80px; top:-130px; width:360px; height:360px;
+  border:70px solid rgba(255,255,255,.05); border-radius:50%;
+}
+.hero-top { position:relative; z-index:1; display:flex; justify-content:space-between; gap:25px; }
+.hero-identity { display:flex; align-items:center; gap:19px; }
+.official-logo {
+  width:142px; height:92px; flex:none; padding:8px 10px; object-fit:contain;
+  border:1px solid rgba(255,255,255,.45); border-radius:11px; background:#fff;
+  box-shadow:0 8px 22px rgba(0,0,0,.16);
+}
+.company-name {
+  margin-bottom:7px; color:#fff; font-size:11px; font-weight:800;
+  letter-spacing:1.2px; text-transform:uppercase;
+}
+.eyebrow { color:#83c4ed; font-size:10px; font-weight:800; letter-spacing:2px; text-transform:uppercase; }
+h1 { margin:4px 0 4px; font-size:28px; line-height:1.2; letter-spacing:-.5px; }
+.hero-sub { color:#c4d4e5; }
+.hero-meta { text-align:right; color:#c4d4e5; font-size:11px; line-height:1.8; }
+.hero-meta strong { color:#fff; }
+.period-picker { position:relative; z-index:2; width:250px; margin-top:12px; margin-left:auto; text-align:left; }
+.period-picker label {
+  display:block; margin-bottom:5px; color:#9fc9e7; font-size:9px; font-weight:800;
+  letter-spacing:1px; text-transform:uppercase;
+}
+.period-controls { display:grid; grid-template-columns:34px 1fr 34px; gap:6px; }
+.period-input {
+  min-width:0; height:35px; padding:6px 9px; border:1px solid rgba(255,255,255,.28);
+  border-radius:7px; color:#fff; color-scheme:dark; outline:none; background:rgba(255,255,255,.1);
+}
+.period-input:focus { border-color:#77c7f4; box-shadow:0 0 0 3px rgba(119,199,244,.15); }
+.period-nav {
+  display:grid; place-items:center; height:35px; padding:0; border:1px solid rgba(255,255,255,.22);
+  border-radius:7px; color:#fff; background:rgba(255,255,255,.1); cursor:pointer;
+}
+.period-nav:hover:not(:disabled) { background:rgba(255,255,255,.2); }
+.period-nav:disabled { opacity:.35; cursor:not-allowed; }
+.period-help { min-height:16px; margin-top:4px; color:#bcd4e8; font-size:9px; line-height:1.4; }
+.period-help.period-error { color:#ffd2ce; }
+.kpis { position:relative; z-index:1; display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin-top:24px; }
+.kpi { padding:13px 15px; border:1px solid rgba(255,255,255,.14); border-radius:11px; background:rgba(255,255,255,.09); }
+.kpi-value { font:700 23px/1.1 Consolas,monospace; }
+.kpi-label { margin-top:4px; color:#b9cada; font-size:9px; font-weight:700; letter-spacing:1px; text-transform:uppercase; }
+
+.filter-panel {
+  position:sticky; top:76px; z-index:35; margin:18px 0 22px; padding:16px 18px;
+  border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.96); box-shadow:var(--shadow);
+}
+.filter-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:11px; }
+.filter-title { font-weight:750; color:var(--navy); }
+.result-count { color:var(--muted); font-size:11px; }
+.filter-grid { display:grid; grid-template-columns:minmax(220px,1.5fr) minmax(190px,1fr) minmax(150px,.7fr) auto; gap:10px; }
+.field { position:relative; }
+.field label { display:block; margin-bottom:4px; color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.8px; text-transform:uppercase; }
+.control {
+  width:100%; height:40px; padding:8px 11px; color:var(--text); border:1px solid #cbd7e3;
+  border-radius:8px; outline:none; background:#fff;
+}
+.control:focus { border-color:#3484bf; box-shadow:0 0 0 3px rgba(52,132,191,.12); }
+.reset-wrap { display:flex; align-items:end; }
+.btn-reset { height:40px; color:var(--navy); border-color:#cbd7e3; background:#f7f9fb; }
+.quick-filters { display:flex; gap:7px; margin-top:11px; flex-wrap:wrap; }
+.filter-chip {
+  padding:5px 10px; border:1px solid var(--line); border-radius:99px; color:var(--muted);
+  background:#fff; cursor:pointer; font-size:11px; font-weight:650;
+}
+.filter-chip.active { color:#fff; border-color:var(--blue); background:var(--blue); }
+
+.notice {
+  display:flex; gap:10px; align-items:flex-start; margin-bottom:20px; padding:11px 14px;
+  border-left:3px solid #e5a400; border-radius:7px; color:#725200; background:#fff8df;
+}
+.section { margin:0 0 26px; scroll-margin-top:160px; }
+.section-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:11px; }
+.section-title { display:flex; gap:10px; align-items:center; margin:0; color:var(--navy); font-size:15px; }
+.section-no {
+  display:grid; place-items:center; width:25px; height:25px; flex:none; border-radius:7px;
+  color:#fff; background:var(--blue); font-size:11px;
+}
+.section-copy { margin:3px 0 0 35px; color:var(--muted); font-size:11px; }
+.card { border:1px solid var(--line); border-radius:13px; background:var(--card); box-shadow:0 3px 15px rgba(11,31,58,.05); }
+.table-wrap { overflow:auto; border-radius:13px; }
+table { width:100%; border-collapse:collapse; white-space:nowrap; }
+th { padding:10px 11px; color:#dce9f5; background:var(--navy); font-size:10px; letter-spacing:.35px; text-align:center; }
+th:first-child { text-align:left; }
+td { padding:9px 11px; border-bottom:1px solid var(--line); text-align:center; }
+td:first-child { text-align:left; }
+tbody tr:hover { background:#f4f9fc; }
+tbody tr:last-child td { border-bottom:0; }
+tfoot td { color:#fff; background:var(--navy-2); font-weight:700; }
+.vessel-name { color:var(--navy); font-weight:750; }
+.vessel-link { color:inherit; text-decoration:none; }
+.vessel-link:hover { color:var(--blue); text-decoration:underline; }
+.detail-link {
+  display:inline-flex; align-items:center; gap:5px; margin-top:7px; color:var(--blue);
+  font-size:10px; font-weight:750; text-decoration:none;
+}
+.detail-link:hover { text-decoration:underline; }
+.mono { font-family:Consolas,monospace; }
+.muted { color:var(--muted); }
+.status {
+  display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:99px;
+  font-size:9px; font-weight:800; letter-spacing:.3px;
+}
+.status:before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.status-ok { color:var(--ok); background:var(--ok-bg); }
+.status-warn { color:var(--warn); background:var(--warn-bg); }
+.status-crit { color:var(--crit); background:var(--crit-bg); }
+.status-nodata { color:#667085; background:#eef1f4; }
+.kpi-note { margin:7px 2px 0; color:var(--muted); font-size:10px; }
+
+.rh-summary { display:grid; grid-template-columns:repeat(4,1fr); gap:11px; margin-bottom:12px; }
+.rh-summary-card { position:relative; overflow:hidden; padding:16px; }
+.rh-summary-card:after {
+  content:"RH"; position:absolute; right:12px; top:9px; color:#dce9f3;
+  font:800 28px/1 Consolas,monospace;
+}
+.rh-summary-label { color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.8px; text-transform:uppercase; }
+.rh-summary-value { position:relative; z-index:1; margin-top:6px; color:var(--navy); font:750 23px/1.2 Consolas,monospace; }
+.rh-summary-unit { color:var(--blue); font-size:10px; font-weight:700; }
+.rh-summary-note { margin-top:5px; color:var(--muted); font-size:9px; }
+.rh-summary-card.period { border-top:3px solid var(--blue); }
+.rh-summary-card.missing .rh-summary-value { color:var(--muted); font-family:inherit; font-size:16px; }
+.rh-table th { background:var(--navy-2); }
+.rh-main { font-weight:750; color:var(--navy); }
+.rh-delta { color:var(--blue); font-size:10px; }
+
+.vessel-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.vessel-card { overflow:hidden; }
+.vessel-card-head {
+  display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 16px;
+  color:#fff; background:var(--navy);
+}
+.vessel-card[data-status="WARNING"] .vessel-card-head { background:#795700; }
+.vessel-card[data-status="CRITICAL"] .vessel-card-head { background:#8f2119; }
+.vessel-card-title { font-size:14px; font-weight:750; }
+.vessel-card-meta { margin-top:2px; color:rgba(255,255,255,.7); font-size:10px; }
+.vessel-body { padding:15px; }
+.engine-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.engine {
+  padding:11px; border:1px solid var(--line); border-radius:9px; background:#fbfcfd;
+}
+.engine.critical { border-color:#efb4ae; background:#fff8f7; }
+.engine.warning { border-color:#ead28a; background:#fffcf1; }
+.engine-name { color:var(--muted); font-size:9px; font-weight:800; letter-spacing:1px; text-transform:uppercase; }
+.engine-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin-top:8px; }
+.engine-value { font:700 17px/1 Consolas,monospace; }
+.engine-label { margin-top:3px; color:var(--muted); font-size:9px; }
+.text-ok { color:var(--ok); } .text-warn { color:var(--warn); } .text-crit { color:var(--crit); }
+.engine-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:9px; }
+.rh-small { color:var(--muted); font-size:9px; }
+.ae-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+.ae-chip { padding:3px 6px; border-radius:5px; color:#174a72; background:var(--blue-soft); font-size:9px; }
+.ae-chip strong { color:var(--navy); }
+.overdue-block { margin-top:13px; }
+.overdue-title { display:flex; justify-content:space-between; color:var(--crit); font-size:10px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; }
+.overdue-list { display:grid; gap:4px; margin:6px 0 0; padding:0; list-style:none; }
+.overdue-item { display:grid; grid-template-columns:42px 1fr auto; gap:7px; padding:6px 8px; border-radius:6px; background:var(--crit-bg); font-size:10px; }
+.overdue-code { color:var(--crit); font-weight:800; }
+.overdue-meta { color:var(--crit); font-family:Consolas,monospace; font-weight:700; }
+.all-clear { display:inline-block; margin-top:11px; padding:5px 8px; border-radius:6px; color:var(--ok); background:var(--ok-bg); font-size:10px; }
+.more { padding:3px 8px; color:var(--crit); font-size:10px; font-style:italic; }
+.error { padding:10px; border-radius:7px; color:var(--crit); background:var(--crit-bg); }
+.empty {
+  padding:36px 20px; border:1px dashed #bdcad7; border-radius:13px; text-align:center; background:#fff;
+}
+.empty strong { display:block; color:var(--navy); font-size:14px; }
+.empty span { color:var(--muted); }
+.footer { padding:20px 0 0; border-top:1px solid var(--line); color:var(--muted); font-size:10px; text-align:center; }
+.pdf-export .no-print { display:none !important; }
+
+@media (max-width:900px) {
+  .topbar { padding:10px 16px; }
+  .brand { min-width:0; }
+  .brand-logo { width:46px; height:36px; }
+  .brand small,.action-label { display:none; }
+  .page { padding:18px 14px 32px; }
+  .hero { padding:22px; }
+  .hero-top { display:block; }
+  .hero-identity { align-items:flex-start; }
+  .official-logo { width:110px; height:76px; }
+  .hero-meta { margin-top:12px; text-align:left; }
+  .period-picker { width:100%; margin-left:0; }
+  .kpis { grid-template-columns:repeat(3,1fr); }
+  .rh-summary { grid-template-columns:repeat(2,1fr); }
+  .filter-panel { position:relative; top:auto; }
+  .filter-grid { grid-template-columns:1fr 1fr; }
+  .vessel-grid { grid-template-columns:1fr; }
+}
+@media (max-width:560px) {
+  h1 { font-size:22px; }
+  .hero-identity { display:block; }
+  .official-logo { width:124px; height:80px; margin-bottom:14px; }
+  .kpis { grid-template-columns:repeat(2,1fr); }
+  .rh-summary { grid-template-columns:1fr; }
+  .filter-grid,.engine-grid { grid-template-columns:1fr; }
+  .reset-wrap .btn { width:100%; }
+  .overdue-item { grid-template-columns:36px 1fr; }
+  .overdue-meta { grid-column:2; }
+}
+@media print {
+  body { background:#fff; }
+  .no-print { display:none !important; }
+  .page { max-width:none; padding:0; }
+  .hero { border-radius:8px; box-shadow:none; }
+  .section { break-inside:auto; }
+  .card,.vessel-card { box-shadow:none; break-inside:avoid; }
+  .vessel-grid { grid-template-columns:1fr 1fr; }
+  .hidden { display:none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar no-print">
+  <div class="brand">
+    <img class="brand-logo" src="{{ url_for('static', filename='images/bks-ship-management-logo.png') }}" alt="BKS Ship Management">
+    <div><strong>Fleet PMS Report</strong><small>Bahtera Khatulistiwa Shipmanagment</small></div>
+  </div>
+  <div class="top-actions">
+    <a class="btn btn-ghost" href="{{ url_for('index') }}"><span>&larr;</span><span class="action-label">Dashboard</span></a>
+    <a class="btn btn-ghost" href="{{ url_for('report_data_dl', period=period) }}"><span>JSON</span><span class="action-label">Data</span></a>
+    <button class="btn btn-primary" type="button" onclick="window.print()"><span>Print</span></button>
+    <button class="btn btn-gold" id="btn-pdf" type="button" onclick="downloadPDF()">Download PDF</button>
+  </div>
+</header>
+
+<main class="page" id="report-content">
+  <section class="hero">
+    <div class="hero-top">
+      <div class="hero-identity">
+        <img class="official-logo" src="{{ url_for('static', filename='images/bks-ship-management-logo.png') }}" alt="Logo Bahtera Khatulistiwa Shipmanagment">
+        <div>
+          <div class="company-name">Bahtera Khatulistiwa Shipmanagment</div>
+          <div class="eyebrow">Monthly Maintenance Intelligence</div>
+          <h1>Fleet PMS Summary Report</h1>
+          <div class="hero-sub">Main Engine &amp; Auxiliary Engine | {{ data.period_display }}</div>
+        </div>
+      </div>
+      <div class="hero-meta">
+        <strong>Periode {{ data.period_display }}</strong><br>
+        Dibuat {{ data.created_at }}<br>
+        Sumber data: {{ data.vessel_count }} kapal
+        <div class="period-picker no-print">
+          <label for="report-period">Cari laporan bulan &amp; tahun</label>
+          <div class="period-controls">
+            <button class="period-nav" id="previous-period" type="button" title="Periode sebelumnya" aria-label="Periode sebelumnya">&larr;</button>
+            <input class="period-input" id="report-period" type="month" value="{{ period }}">
+            <button class="period-nav" id="next-period" type="button" title="Periode berikutnya" aria-label="Periode berikutnya">&rarr;</button>
+          </div>
+          <div class="period-help" id="period-help">Pilih bulan untuk membuka laporan tanpa kembali ke dashboard.</div>
+        </div>
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-value" id="kpi-vessels">{{ data.vessel_count }}</div><div class="kpi-label">Kapal ditampilkan</div></div>
+      <div class="kpi"><div class="kpi-value" id="kpi-critical">{{ data.critical_count }}</div><div class="kpi-label">Critical</div></div>
+      <div class="kpi"><div class="kpi-value" id="kpi-warning">{{ data.warning_count }}</div><div class="kpi-label">Warning</div></div>
+      <div class="kpi"><div class="kpi-value" id="kpi-ok">{{ data.ok_count }}</div><div class="kpi-label">Status OK</div></div>
+      <div class="kpi"><div class="kpi-value" id="kpi-jobs">{{ data.total_jobs | fmt_num }}</div><div class="kpi-label">Total jobs</div></div>
+      <div class="kpi"><div class="kpi-value" id="kpi-overdue">{{ data.total_overdue | fmt_num }}</div><div class="kpi-label">Total overdue</div></div>
+    </div>
+  </section>
+
+  <section class="filter-panel no-print" aria-label="Filter laporan">
+    <div class="filter-head">
+      <div class="filter-title">Filter &amp; Pencarian Kapal</div>
+      <div class="result-count" id="result-count">{{ data.vessel_count }} dari {{ data.vessel_count }} kapal ditampilkan</div>
+    </div>
+    <div class="filter-grid">
+      <div class="field">
+        <label for="search-vessel">Pencarian cepat</label>
+        <input class="control" id="search-vessel" type="search" placeholder="Ketik nama kapal..." autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="select-vessel">Pilih kapal</label>
+        <select class="control" id="select-vessel">
+          <option value="">Semua kapal</option>
+          {% for v in data.vessels %}<option value="{{ v.name | lower }}">{{ v.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="select-status">Status armada</label>
+        <select class="control" id="select-status">
+          <option value="">Semua status</option>
+          <option value="CRITICAL">Critical</option>
+          <option value="WARNING">Warning</option>
+          <option value="OK">OK</option>
+        </select>
+      </div>
+      <div class="reset-wrap"><button class="btn btn-reset" id="reset-filter" type="button">Reset filter</button></div>
+    </div>
+    <div class="quick-filters" aria-label="Filter status cepat">
+      <button class="filter-chip active" type="button" data-status="">Semua</button>
+      <button class="filter-chip" type="button" data-status="CRITICAL">Critical</button>
+      <button class="filter-chip" type="button" data-status="WARNING">Warning</button>
+      <button class="filter-chip" type="button" data-status="OK">OK</button>
+    </div>
+  </section>
+
+  {% if data.notes %}
+  <div class="notice"><strong>Catatan:</strong><span>{{ data.notes }}</span></div>
+  {% endif %}
+
+  <section class="section" id="fleet-overview">
+    <div class="section-heading">
+      <div>
+        <h2 class="section-title"><span class="section-no">01</span>Fleet Performance Overview</h2>
+        <p class="section-copy">Perbandingan performa PMS, rasio overdue, dan status ME/AE untuk kapal yang dipilih.</p>
+      </div>
+    </div>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Kapal</th><th>Total Jobs</th><th>Overdue</th><th>Completed</th><th>OD %</th><th>Fleet Status</th>
+            <th>ME Jobs</th><th>ME OD</th><th>ME Status</th><th>AE Jobs</th><th>AE OD</th><th>AE Status</th><th>Jml AE</th>
+          </tr>
+        </thead>
+        <tbody id="overview-body">
+        {% for v in data.vessels %}
+        {% set ds = v.dashboard %}
+          <tr class="filter-item overview-row" data-vessel="{{ v.name | lower }}" data-status="{{ ds.fleet_status }}">
+            <td><a class="vessel-name vessel-link" href="{{ url_for('vessel_detail', period=period, vessel_index=loop.index0) }}" target="_blank" rel="noopener" title="Buka detail {{ v.name }}">{{ v.name }}</a>{% if v.error %}<br><small class="text-crit">{{ v.error[:55] }}</small>{% endif %}</td>
+            <td class="mono">{{ ds.total_jobs | fmt_num }}</td>
+            <td class="mono {{ 'text-crit' if ds.overdue_pct > 15 else 'text-warn' if ds.overdue_pct > 6 else '' }}">{{ ds.overdue_jobs | fmt_num }}</td>
+            <td class="mono">{{ ds.completed_jobs | fmt_num }}</td>
+            <td class="mono {{ 'text-crit' if ds.overdue_pct > 15 else 'text-warn' if ds.overdue_pct > 6 else 'text-ok' }}"><strong>{{ ds.overdue_pct }}%</strong></td>
+            <td><span class="status status-{{ ds.fleet_status | status_class }}">{{ ds.fleet_status }}</span></td>
+            <td class="mono">{{ ds.me.total | fmt_num }}</td><td class="mono">{{ ds.me.overdue | fmt_num }}</td>
+            <td><span class="status status-{{ ds.me.status | status_class }}">{{ ds.me.pct }}%</span></td>
+            <td class="mono">{{ ds.ae.total | fmt_num }}</td><td class="mono">{{ ds.ae.overdue | fmt_num }}</td>
+            <td><span class="status status-{{ ds.ae.status | status_class }}">{{ ds.ae.pct }}%</span></td>
+            <td>{{ v.ae_active_count or '-' }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td id="total-label">TOTAL FLEET ({{ data.vessel_count }} kapal)</td>
+            <td id="total-jobs">{{ data.total_jobs | fmt_num }}</td>
+            <td id="total-overdue">{{ data.total_overdue | fmt_num }}</td>
+            <td id="total-completed">{{ data.total_completed | fmt_num }}</td>
+            <td>-</td><td></td><td>-</td><td id="total-me-overdue">{{ data.me_total_overdue | fmt_num }}</td>
+            <td></td><td>-</td><td id="total-ae-overdue">{{ data.ae_total_overdue | fmt_num }}</td><td></td><td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <p class="kpi-note">Referensi KPI: overdue &le; 6% = OK | &gt; 6-15% = WARNING | &gt; 15% = CRITICAL.</p>
+  </section>
+
+  <section class="section" id="running-hours">
+    <div class="section-heading">
+      <div>
+        <h2 class="section-title"><span class="section-no">02</span>Engine Running Hour Usage - {{ data.period_display }}</h2>
+        <p class="section-copy">Total pembacaan meter dan penggunaan running hour ME/AE pada periode yang dipilih.</p>
+      </div>
+    </div>
+    <div class="rh-summary">
+      <div class="card rh-summary-card">
+        <div class="rh-summary-label">ME total tercatat</div>
+        <div class="rh-summary-value" id="rh-me-total">{{ data.me_total_rh | fmt_rh }} <span class="rh-summary-unit">jam</span></div>
+        <div class="rh-summary-note">Akumulasi pembacaan ME kapal yang memiliki data.</div>
+      </div>
+      <div class="card rh-summary-card period{% if not data.me_period_data_count %} missing{% endif %}">
+        <div class="rh-summary-label">ME penggunaan periode</div>
+        <div class="rh-summary-value" id="rh-me-period">{% if data.me_period_data_count %}{{ data.me_period_rh | fmt_rh }} <span class="rh-summary-unit">jam</span>{% else %}Belum tersedia{% endif %}</div>
+        <div class="rh-summary-note" id="rh-me-period-note">{% if data.me_period_data_count %}Total pemakaian ME selama {{ data.period_display }}.{% else %}Delta bulanan ME tidak ada pada data laporan lama.{% endif %}</div>
+      </div>
+      <div class="card rh-summary-card">
+        <div class="rh-summary-label">AE total tercatat</div>
+        <div class="rh-summary-value" id="rh-ae-total">{{ data.ae_total_rh | fmt_rh }} <span class="rh-summary-unit">jam</span></div>
+        <div class="rh-summary-note">Akumulasi meter seluruh unit AE aktif.</div>
+      </div>
+      <div class="card rh-summary-card period">
+        <div class="rh-summary-label">AE penggunaan periode</div>
+        <div class="rh-summary-value" id="rh-ae-period">{{ data.ae_period_rh | fmt_rh }} <span class="rh-summary-unit">jam</span></div>
+        <div class="rh-summary-note">Total pemakaian seluruh unit AE selama {{ data.period_display }}.</div>
+      </div>
+    </div>
+    <div class="card table-wrap">
+      <table class="rh-table">
+        <thead><tr><th>Kapal</th><th>ME R/H</th><th>ME + Periode</th><th>AE Total R/H</th><th>AE + Periode</th><th>AE #1 +</th><th>AE #2 +</th><th>AE #3 +</th></tr></thead>
+        <tbody>
+        {% for v in data.vessels %}
+          <tr class="filter-item" data-vessel="{{ v.name | lower }}" data-status="{{ v.dashboard.fleet_status }}">
+            <td class="rh-main">{{ v.name }}</td>
+            <td class="mono">{% if v.me_rh is not none %}{{ v.me_rh | fmt_rh }}{% else %}<span class="muted">N/A</span>{% endif %}</td>
+            <td class="rh-delta">{% if v.me_period_rh is not none %}+{{ v.me_period_rh | fmt_rh }}{% else %}-{% endif %}</td>
+            <td class="mono">{{ v.ae_total_rh | fmt_rh }}</td>
+            <td class="rh-delta">+{{ v.ae_period_rh | fmt_rh }}</td>
+            {% for ae_no in ['AE#1','AE#2','AE#3'] %}
+              {% if ae_no in v.ae_rh and v.ae_rh[ae_no].this_month is not none %}
+              <td class="rh-delta">+{{ v.ae_rh[ae_no].this_month | fmt_rh }}</td>
+              {% else %}<td class="muted">-</td>{% endif %}
+            {% endfor %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" id="vessel-details">
+    <div class="section-heading">
+      <div>
+        <h2 class="section-title"><span class="section-no">03</span>Vessel Maintenance Detail</h2>
+        <p class="section-copy">Rincian status engine dan daftar pekerjaan overdue prioritas per kapal.</p>
+      </div>
+    </div>
+    <div class="vessel-grid" id="vessel-grid">
+    {% for v in data.vessels %}
+    {% set ds = v.dashboard %}
+      <article class="card vessel-card filter-item"
+        data-vessel="{{ v.name | lower }}" data-status="{{ ds.fleet_status }}"
+        data-jobs="{{ ds.total_jobs }}" data-overdue="{{ ds.overdue_jobs }}" data-completed="{{ ds.completed_jobs }}"
+        data-me-overdue="{{ ds.me.overdue }}" data-ae-overdue="{{ ds.ae.overdue }}"
+        data-me-rh="{{ v.me_rh or 0 }}" data-me-period-rh="{{ v.me_period_rh if v.me_period_rh is not none else '' }}"
+        data-ae-rh="{{ v.ae_total_rh }}" data-ae-period-rh="{{ v.ae_period_rh }}">
+        <div class="vessel-card-head">
+          <div>
+            <div class="vessel-card-title"><a class="vessel-link" href="{{ url_for('vessel_detail', period=period, vessel_index=loop.index0) }}" target="_blank" rel="noopener">{{ v.name }}</a></div>
+            <div class="vessel-card-meta">{{ ds.overdue_pct }}% overdue | {{ ds.total_jobs | fmt_num }} jobs{% if ds.report_date %} | {{ ds.report_date }}{% endif %}</div>
+            <a class="detail-link" href="{{ url_for('vessel_detail', period=period, vessel_index=loop.index0) }}" target="_blank" rel="noopener">Lihat detail lengkap &rarr;</a>
+          </div>
+          <span class="status status-{{ ds.fleet_status | status_class }}">{{ ds.fleet_status }}</span>
+        </div>
+        <div class="vessel-body">
+        {% if v.error %}
+          <div class="error"><strong>Data gagal diproses:</strong> {{ v.error }}</div>
+        {% else %}
+          <div class="engine-grid">
+            {% for engine in [ds.me, ds.ae] %}
+            <div class="engine {{ engine.status | lower }}">
+              <div class="engine-name">{{ engine.name }}</div>
+              <div class="engine-stats">
+                <div><div class="engine-value {{ 'text-crit' if engine.pct > 15 else 'text-warn' if engine.overdue > 0 else 'text-ok' }}">{{ engine.overdue }}</div><div class="engine-label">Overdue</div></div>
+                <div><div class="engine-value">{{ engine.completed }}</div><div class="engine-label">Done</div></div>
+                <div><div class="engine-value">{{ engine.total }}</div><div class="engine-label">Total</div></div>
+              </div>
+              <div class="engine-foot">
+                <span class="status status-{{ engine.status | status_class }}">{{ engine.pct }}%</span>
+                {% if engine.name == 'Main Engine' and v.me_rh %}<span class="rh-small">{{ v.me_rh | int | fmt_num }} RH</span>{% endif %}
+              </div>
+              {% if engine.name == 'Auxiliary Engine' %}
+              <div class="ae-chips">
+                {% for ae_no in ['AE#1','AE#2','AE#3'] %}
+                  {% if ae_no in v.ae_rh %}
+                  <span class="ae-chip"><strong>{{ ae_no }}</strong> {% if v.ae_rh[ae_no].rh is not none %}{{ v.ae_rh[ae_no].rh | int | fmt_num }} RH{% else %}N/A{% endif %}</span>
+                  {% endif %}
+                {% endfor %}
+              </div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+
+          {% for engine_code, items, count in [('ME', v.me_overdue, v.me_overdue_count), ('AE', v.ae_overdue, v.ae_overdue_count)] %}
+            {% if items %}
+            <div class="overdue-block">
+              <div class="overdue-title"><span>{{ engine_code }} Overdue</span><span>{{ count }} item</span></div>
+              <ul class="overdue-list">
+              {% for item in items %}
+                <li class="overdue-item">
+                  <span class="overdue-code">{{ item.ae or engine_code }}</span>
+                  <span>{{ item.desc }}{% if item.count > 1 %} <strong>({{ item.count }} unit)</strong>{% endif %}</span>
+                  <span class="overdue-meta">{{ item.interval }} | +{{ item.max_overdue | int | fmt_num }} RH</span>
+                </li>
+              {% endfor %}
+              </ul>
+            </div>
+            {% else %}
+            <span class="all-clear">{{ engine_code }}: tidak ada item overdue</span>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+        </div>
+      </article>
+    {% endfor %}
+    </div>
+    <div class="empty hidden" id="empty-state">
+      <strong>Kapal tidak ditemukan</strong>
+      <span>Ubah kata pencarian atau reset filter untuk menampilkan seluruh armada.</span>
+    </div>
+  </section>
+
+  <footer class="footer">
+    BAHTERA KHATULISTIWA SHIPMANAGMENT | Fleet PMS Report | Periode {{ data.period_display }} | Dibuat {{ data.created_at }} | KPI Ref: TMSA / OCIMF Guidelines
+  </footer>
+</main>
+
+<script>
+const searchInput = document.getElementById('search-vessel');
+const vesselSelect = document.getElementById('select-vessel');
+const statusSelect = document.getElementById('select-status');
+const filterItems = [...document.querySelectorAll('.filter-item')];
+const vesselCards = [...document.querySelectorAll('.vessel-card')];
+const totalVessels = vesselCards.length;
+const availableReports = {{ available_reports | tojson }};
+const availablePeriods = availableReports.map(report => report.period);
+const currentPeriod = '{{ period }}';
+const periodInput = document.getElementById('report-period');
+const periodHelp = document.getElementById('period-help');
+const previousPeriodButton = document.getElementById('previous-period');
+const nextPeriodButton = document.getElementById('next-period');
+
+function openReportPeriod(period) {
+  if (!period || period === currentPeriod) return;
+  if (!availablePeriods.includes(period)) {
+    periodHelp.textContent = `Laporan periode ${period} belum tersedia.`;
+    periodHelp.classList.add('period-error');
+    return;
+  }
+  periodHelp.textContent = 'Membuka laporan...';
+  periodHelp.classList.remove('period-error');
+  window.location.href = `/report/${encodeURIComponent(period)}`;
+}
+
+function updatePeriodNavigation() {
+  const currentIndex = availablePeriods.indexOf(currentPeriod);
+  previousPeriodButton.disabled = currentIndex <= 0;
+  nextPeriodButton.disabled = currentIndex < 0 || currentIndex >= availablePeriods.length - 1;
+}
+
+periodInput.addEventListener('change', () => openReportPeriod(periodInput.value));
+previousPeriodButton.addEventListener('click', () => {
+  const currentIndex = availablePeriods.indexOf(currentPeriod);
+  if (currentIndex > 0) openReportPeriod(availablePeriods[currentIndex - 1]);
+});
+nextPeriodButton.addEventListener('click', () => {
+  const currentIndex = availablePeriods.indexOf(currentPeriod);
+  if (currentIndex >= 0 && currentIndex < availablePeriods.length - 1) {
+    openReportPeriod(availablePeriods[currentIndex + 1]);
+  }
+});
+updatePeriodNavigation();
+
+function formatNumber(value) {
+  return new Intl.NumberFormat('en-US').format(value || 0);
+}
+
+function formatRunningHour(value) {
+  return new Intl.NumberFormat('en-US', {maximumFractionDigits:1}).format(value || 0);
+}
+
+function setText(id, value) {
+  document.getElementById(id).textContent = value;
+}
+
+function setRunningHour(id, value) {
+  document.getElementById(id).innerHTML = `${formatRunningHour(value)} <span class="rh-summary-unit">jam</span>`;
+}
+
+function matchesFilter(item) {
+  const name = item.dataset.vessel || '';
+  const status = item.dataset.status || '';
+  const query = searchInput.value.trim().toLowerCase();
+  return (!query || name.includes(query))
+    && (!vesselSelect.value || name === vesselSelect.value)
+    && (!statusSelect.value || status === statusSelect.value);
+}
+
+function applyFilters() {
+  filterItems.forEach(item => item.classList.toggle('hidden', !matchesFilter(item)));
+  const visibleCards = vesselCards.filter(card => matchesFilter(card));
+  const totals = visibleCards.reduce((sum, card) => {
+    sum.jobs += Number(card.dataset.jobs || 0);
+    sum.overdue += Number(card.dataset.overdue || 0);
+    sum.completed += Number(card.dataset.completed || 0);
+    sum.me += Number(card.dataset.meOverdue || 0);
+    sum.ae += Number(card.dataset.aeOverdue || 0);
+    sum[card.dataset.status.toLowerCase()] = (sum[card.dataset.status.toLowerCase()] || 0) + 1;
+    sum.meRh += Number(card.dataset.meRh || 0);
+    sum.aeRh += Number(card.dataset.aeRh || 0);
+    sum.aePeriodRh += Number(card.dataset.aePeriodRh || 0);
+    if (card.dataset.mePeriodRh !== '') {
+      sum.mePeriodRh += Number(card.dataset.mePeriodRh);
+      sum.mePeriodCount += 1;
+    }
+    return sum;
+  }, {
+    jobs:0, overdue:0, completed:0, me:0, ae:0, critical:0, warning:0, ok:0,
+    meRh:0, mePeriodRh:0, mePeriodCount:0, aeRh:0, aePeriodRh:0
+  });
+  setText('kpi-vessels', visibleCards.length);
+  setText('kpi-critical', totals.critical);
+  setText('kpi-warning', totals.warning);
+  setText('kpi-ok', totals.ok);
+  setText('kpi-jobs', formatNumber(totals.jobs));
+  setText('kpi-overdue', formatNumber(totals.overdue));
+  setText('total-label', `TOTAL FILTER (${visibleCards.length} kapal)`);
+  setText('total-jobs', formatNumber(totals.jobs));
+  setText('total-overdue', formatNumber(totals.overdue));
+  setText('total-completed', formatNumber(totals.completed));
+  setText('total-me-overdue', formatNumber(totals.me));
+  setText('total-ae-overdue', formatNumber(totals.ae));
+  setRunningHour('rh-me-total', totals.meRh);
+  setRunningHour('rh-ae-total', totals.aeRh);
+  setRunningHour('rh-ae-period', totals.aePeriodRh);
+  if (totals.mePeriodCount) {
+    setRunningHour('rh-me-period', totals.mePeriodRh);
+    setText('rh-me-period-note', `Data tersedia untuk ${totals.mePeriodCount} kapal yang ditampilkan.`);
+  } else {
+    setText('rh-me-period', 'Belum tersedia');
+    setText('rh-me-period-note', 'Delta bulanan ME tidak ada pada data laporan lama.');
+  }
+  setText('result-count', `${visibleCards.length} dari ${totalVessels} kapal ditampilkan`);
+  document.getElementById('empty-state').classList.toggle('hidden', visibleCards.length !== 0);
+
+  document.querySelectorAll('.filter-chip').forEach(chip => {
+    chip.classList.toggle('active', chip.dataset.status === statusSelect.value);
+  });
+}
+
+[searchInput, vesselSelect, statusSelect].forEach(control => control.addEventListener('input', applyFilters));
+document.querySelectorAll('.filter-chip').forEach(chip => chip.addEventListener('click', () => {
+  statusSelect.value = chip.dataset.status;
+  applyFilters();
+}));
+document.getElementById('reset-filter').addEventListener('click', () => {
+  searchInput.value = '';
+  vesselSelect.value = '';
+  statusSelect.value = '';
+  applyFilters();
+  searchInput.focus();
+});
+
+function downloadPDF() {
+  const btn = document.getElementById('btn-pdf');
+  const originalText = btn.textContent;
+  btn.textContent = 'Menyiapkan PDF...';
+  btn.disabled = true;
+  document.body.classList.add('pdf-export');
+  const options = {
+    margin:[8,6,8,6],
+    filename:'PMS_Fleet_Report_{{ data.period }}.pdf',
+    image:{type:'jpeg',quality:.97},
+    html2canvas:{scale:2,useCORS:true,logging:false},
+    jsPDF:{unit:'mm',format:'a3',orientation:'landscape'},
+    pagebreak:{mode:['avoid-all','css','legacy']}
+  };
+  html2pdf().set(options).from(document.getElementById('report-content')).save()
+    .then(() => {
+      document.body.classList.remove('pdf-export');
+      btn.textContent = originalText;
+      btn.disabled = false;
+    })
+    .catch(error => {
+      document.body.classList.remove('pdf-export');
+      btn.textContent = originalText;
+      btn.disabled = false;
+      alert('Gagal membuat PDF: ' + error.message);
+    });
+}
+
+applyFilters();
+</script>
+</body>
+</html>
